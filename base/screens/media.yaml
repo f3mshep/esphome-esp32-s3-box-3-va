@@ -73,6 +73,26 @@ substitutions:
   # when the displayed second actually changes.
   media_tick: 1s
 
+  # HOW THE BUTTONS REACH THE PLAYER. 'false' (default): the box calls the
+  # media_player action itself, which needs "Allow the device to perform Home
+  # Assistant actions" ticked on its ESPHome integration entry. 'true': the box
+  # only fires an `esphome.va_media_command` event, which Home Assistant accepts
+  # from any ESPHome device regardless of that option, and an automation on the
+  # HA side does the actual call. Use 'true' when the option will not take, or
+  # when you would rather not grant the device action rights at all. The event
+  # carries `command` (media_play_pause / media_next_track /
+  # media_previous_track) and `entity_id`; this automation is all it needs:
+  #
+  #   alias: VA media buttons
+  #   triggers:
+  #     - trigger: event
+  #       event_type: esphome.va_media_command
+  #   actions:
+  #     - action: "media_player.{{ trigger.event.data.command }}"
+  #       target:
+  #         entity_id: "{{ trigger.event.data.entity_id }}"
+  media_via_event: 'false'
+
   # English by default; base/lang/*.yaml overrides these and must be listed
   # AFTER this file in `files:`. Keep them short - the screen is 320 px wide.
   media_idle_text: "Nothing playing"
@@ -614,10 +634,20 @@ lvgl:
                       return !std::isnan(id(media_features).state) &&
                              ((int) id(media_features).state & 16);
                   then:
-                    - homeassistant.service:
-                        service: media_player.media_previous_track
-                        data:
-                          entity_id: ${media_entity}
+                    - if:
+                        condition:
+                          lambda: return ${media_via_event};
+                        then:
+                          - homeassistant.event:
+                              event: esphome.va_media_command
+                              data:
+                                command: media_previous_track
+                                entity_id: ${media_entity}
+                        else:
+                          - homeassistant.service:
+                              service: media_player.media_previous_track
+                              data:
+                                entity_id: ${media_entity}
             widgets:
               - label:
                   id: media_btn_prev_icon
@@ -638,10 +668,20 @@ lvgl:
             shadow_width: 0
             gesture_bubble: true
             on_click:
-              - homeassistant.service:
-                  service: media_player.media_play_pause
-                  data:
-                    entity_id: ${media_entity}
+              - if:
+                  condition:
+                    lambda: return ${media_via_event};
+                  then:
+                    - homeassistant.event:
+                        event: esphome.va_media_command
+                        data:
+                          command: media_play_pause
+                          entity_id: ${media_entity}
+                  else:
+                    - homeassistant.service:
+                        service: media_player.media_play_pause
+                        data:
+                          entity_id: ${media_entity}
             widgets:
               - label:
                   id: media_btn_play_icon
@@ -669,10 +709,20 @@ lvgl:
                       return !std::isnan(id(media_features).state) &&
                              ((int) id(media_features).state & 32);
                   then:
-                    - homeassistant.service:
-                        service: media_player.media_next_track
-                        data:
-                          entity_id: ${media_entity}
+                    - if:
+                        condition:
+                          lambda: return ${media_via_event};
+                        then:
+                          - homeassistant.event:
+                              event: esphome.va_media_command
+                              data:
+                                command: media_next_track
+                                entity_id: ${media_entity}
+                        else:
+                          - homeassistant.service:
+                              service: media_player.media_next_track
+                              data:
+                                entity_id: ${media_entity}
             widgets:
               - label:
                   id: media_btn_next_icon
