@@ -101,7 +101,8 @@ before relying on it.
 
 **The mmWave radar is not on the BOX-3.** It lives on the separate
 ESP32-S3-BOX-3-SENSOR dock, reachable over the dock I2C on GPIO40/41, along with
-temperature/humidity, IR and a microSD slot. Nothing in this config touches it.
+temperature/humidity, IR and a microSD slot. The optional
+`base/hardware/sensor-dock.yaml` package wires up the AHT30 and the radar.
 
 ## The media player remembers being muted
 

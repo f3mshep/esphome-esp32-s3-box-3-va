@@ -1,0 +1,94 @@
+###############################################################################
+# ESP32-S3-BOX-3-SENSOR dock: room temperature, humidity and radar presence.
+#
+# An OPTIONAL package, for a BOX-3 sitting in the SENSOR dock (the chunky one
+# with the microSD slot and the sensor window; the plain bracket dock has none
+# of this). Add it after base/core.yaml:
+#
+#   packages:
+#     core:
+#       files:
+#         - base/core.yaml
+#         - base/hardware/sensor-dock.yaml
+#
+# WHAT IS ON THE DOCK, and what is used:
+#   AHT30 temperature/humidity  I2C 0x38 on the dock bus   -> two sensors
+#   AT581X 5.8 GHz radar        I2C 0x28 on the dock bus,  -> "Presence" binary
+#                               detection output on GPIO21    sensor + an enable
+#                                                             switch
+#   IR transmitter / receiver, microSD                     -> not used here
+#
+# The dock has its own I2C bus on GPIO41 (SDA) / GPIO40 (SCL), separate from the
+# box's internal one (codecs + touch on 8/18). The core's `i2c:` is a list, so
+# this second bus is appended to it rather than colliding.
+#
+# THE AHT30 RUNS WARM. It sits a few centimetres from an ESP32-S3 and a
+# backlight that are on all day, so it reads above the room. Put a thermometer
+# next to it, let both settle for an hour, and set `dock_temp_offset` to the
+# difference (negative to pull it down). ESPHome's AHT driver covers the AHT30
+# through its `AHT20` variant.
+#
+# THE RADAR SEES MOTION, NOT BODIES. The AT581X is a Doppler sensor: it reports
+# movement, and someone sitting still reading or watching TV can drop out of it
+# for a while. That is why "Presence" is held on for `dock_presence_hold` after
+# the last movement - and why anything that turns lights OFF on it wants a
+# generous timeout on top. It also sees through thin walls and doors.
+###############################################################################
+
+substitutions:
+  dock_i2c_sda: GPIO41
+  dock_i2c_scl: GPIO40
+  dock_radar_pin: GPIO21
+
+  # Added to every temperature reading, in the sensor's unit (degrees C - Home
+  # Assistant converts for display). Usually negative; see the header.
+  dock_temp_offset: '0.0'
+  dock_update_interval: 30s
+
+  # How long "Presence" stays on after the radar last saw movement. Short
+  # values make it flicker off whenever you sit still; the lights automation
+  # adds its own timeout after this, so this only has to bridge small gaps.
+  dock_presence_hold: 30s
+
+i2c:
+  - id: dock_i2c
+    sda: ${dock_i2c_sda}
+    scl: ${dock_i2c_scl}
+    scan: true
+
+sensor:
+  - platform: aht10
+    i2c_id: dock_i2c
+    variant: AHT20          # AHT20 and AHT30 share a protocol
+    update_interval: ${dock_update_interval}
+    temperature:
+      id: dock_temperature
+      name: Temperature
+      filters:
+        - offset: ${dock_temp_offset}
+    humidity:
+      id: dock_humidity
+      name: Humidity
+
+at581x:
+  id: dock_radar
+  i2c_id: dock_i2c
+
+switch:
+  # The radar's RF front end. Off stops it transmitting and detecting.
+  - platform: at581x
+    at581x_id: dock_radar
+    name: Radar
+    icon: mdi:radar
+    entity_category: config
+
+binary_sensor:
+  - platform: gpio
+    id: dock_presence
+    name: Presence
+    device_class: occupancy
+    pin:
+      number: ${dock_radar_pin}
+      mode: INPUT
+    filters:
+      - delayed_off: ${dock_presence_hold}
