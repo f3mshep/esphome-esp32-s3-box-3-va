@@ -169,6 +169,14 @@ substitutions:
   # back down (live, via `Prog wykrywania`, before a rebuild).
   alexa_probability_cutoff: '0.7'
   alexa_sliding_window: '1'
+  # The custom `computa` model (models/computa.json). Was 0.55 / window 3,
+  # which false-woke on ordinary speech and noise. A longer window means the
+  # model has to agree with itself across more frames before it fires, which
+  # is what cuts one-off spikes; the higher cutoff does the rest. Tune live
+  # with the `Wake word cutoff` entity in Home Assistant before rebuilding:
+  # raise it if it still wakes on its own, lower it if real attempts get missed.
+  computa_probability_cutoff: '0.75'
+  computa_sliding_window: '5'
   okay_nabu_probability_cutoff: '0.7'
   okay_nabu_sliding_window: '3'
   hey_jarvis_probability_cutoff: '0.7'
@@ -783,8 +791,8 @@ micro_wake_word:
   models:
     - model: https://raw.githubusercontent.com/f3mshep/esphome-esp32-s3-box-3-va/refs/heads/main/models/computa.json
       id: computa
-      probability_cutoff: 0.55
-      sliding_window_size: 3
+      probability_cutoff: ${computa_probability_cutoff}
+      sliding_window_size: ${computa_sliding_window}
     # - model: alexa
     #   id: mww_alexa
     #   probability_cutoff: ${alexa_probability_cutoff}
@@ -1284,9 +1292,11 @@ globals:
   # the home screen. This is a position rather than "whatever page is loaded":
   # after a conversation the phase pages have been and gone, and `draw_display`
   # needs to know where to put you back without asking LVGL what it is showing.
+  # Not restored: restoring it meant a box last left on settings came back up
+  # on settings after every reboot, with nothing on screen saying how to leave.
   - id: idle_pos
     type: int
-    restore_value: true
+    restore_value: false
     initial_value: "0"
   # WHICH CAROUSEL SCREEN is selected on the row, as an LVGL page index. Written
   # from `get_current_page()` after every horizontal swipe, and read back by
@@ -2437,7 +2447,7 @@ number:
     min_value: 0.20
     max_value: 0.95
     step: 0.01
-    initial_value: ${alexa_probability_cutoff}
+    initial_value: ${computa_probability_cutoff}
     restore_value: true
     optimistic: true
     set_action:

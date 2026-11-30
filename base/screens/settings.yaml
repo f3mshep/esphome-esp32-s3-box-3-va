@@ -76,6 +76,12 @@ substitutions:
   # it costs nothing the rest of the time.
   settings_refresh: 400ms
 
+  # Left alone this long, the settings page puts itself away and home comes
+  # back. Settings is somewhere you visit, not somewhere the box should sit -
+  # and without this, a stray downward swipe parked it there indefinitely.
+  # '0' turns it off.
+  settings_timeout_ms: '30000'
+
 font:
   - id: font_settings_icon
     file: "https://github.com/Templarian/MaterialDesign-Webfont/raw/v7.4.47/fonts/materialdesignicons-webfont.ttf"
@@ -175,6 +181,17 @@ interval:
             lvgl.page.is_showing: page_settings
           then:
             - script.execute: settings_refresh_tiles
+            # Untouched for settings_timeout_ms: go home, through the same
+            # swipe-up script a finger would use, so the position bookkeeping
+            # stays right. It is guarded on idle/muted itself, and only acts
+            # when settings really is the screen above (idle_pos 1).
+            - if:
+                condition:
+                  lambda: |-
+                    return ${settings_timeout_ms} > 0 && id(idle_pos) == 1 &&
+                           lv_disp_get_inactive_time(NULL) > ${settings_timeout_ms};
+                then:
+                  - script.execute: idle_swipe_up
 
 lvgl:
   pages:
